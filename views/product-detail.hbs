@@ -1,0 +1,45 @@
+<h1>{{product.title}}</h1>
+<p>{{product.description}}</p>
+<ul>
+  <li><strong>Precio:</strong> $ {{product.price}}</li>
+  <li><strong>Categoría:</strong> {{product.category}}</li>
+  <li><strong>Stock:</strong> {{product.stock}}</li>
+  <li><strong>Estado:</strong> {{#if product.status}}Disponible{{else}}Sin stock{{/if}}</li>
+</ul>
+<div class="actions">
+  <a href="/products">Volver a productos</a>
+  <button type="button" class="add-to-cart-btn" data-product-id="{{product._id}}">Agregar al carrito</button>
+</div>
+<script>
+  async function addToCart(productId) {
+    let cartId = localStorage.getItem('cartId');
+    if (!cartId) {
+      const createResponse = await fetch('/api/carts', { method: 'POST' });
+      const createBody = await createResponse.json();
+      cartId = createBody.payload?._id || createBody.payload?.id;
+      if (cartId) {
+        localStorage.setItem('cartId', cartId);
+      }
+    }
+
+    if (!cartId) {
+      alert('No fue posible crear el carrito');
+      return;
+    }
+
+    const response = await fetch(`/api/carts/${cartId}/products/${productId}`, { method: 'POST' });
+    const body = await response.json();
+    if (response.ok && body.status === 'success') {
+      alert('Producto agregado al carrito');
+    } else {
+      alert(body.error || 'No se pudo agregar el producto');
+    }
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('.add-to-cart-btn');
+    if (!button) return;
+    event.preventDefault();
+    addToCart(button.dataset.productId);
+  });
+</script>

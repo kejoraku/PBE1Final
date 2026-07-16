@@ -1,0 +1,73 @@
+<h1>Productos</h1>
+<p class="muted">Filtra por categoría, disponibilidad o usa orden asc/desc por precio.</p>
+<form method="GET" action="/products">
+  <label>Query</label>
+  <input name="query" value="{{pagination.query}}" placeholder="categoria o available" />
+  <label>Limit</label>
+  <input name="limit" value="{{pagination.limit}}" type="number" min="1" />
+  <label>Page</label>
+  <input name="page" value="{{pagination.page}}" type="number" min="1" />
+  <label>Sort</label>
+  <select name="sort">
+    <option value="">Sin orden</option>
+    <option value="asc" {{#if (eq pagination.sort 'asc')}}selected{{/if}}>Asc</option>
+    <option value="desc" {{#if (eq pagination.sort 'desc')}}selected{{/if}}>Desc</option>
+  </select>
+  <button type="submit">Aplicar</button>
+</form>
+<div class="grid">
+  {{#each products}}
+    <div class="card">
+      <h3>{{this.title}}</h3>
+      <p>{{this.description}}</p>
+      <p><strong>$ {{this.price}}</strong></p>
+      <p class="muted">Categoría: {{this.category}} | Stock: {{this.stock}}</p>
+      <div class="actions">
+        <a href="/products/{{this._id}}">Ver detalle</a>
+        <button type="button" class="add-to-cart-btn" data-product-id="{{this._id}}">Agregar al carrito</button>
+      </div>
+    </div>
+  {{/each}}
+</div>
+<div class="pagination">
+  {{#if pagination.hasPrevPage}}
+    <a href="/products?query={{pagination.query}}&limit={{pagination.limit}}&page={{pagination.prevPage}}&sort={{pagination.sort}}">Anterior</a>
+  {{/if}}
+  <span>Página {{pagination.page}} / {{pagination.totalPages}}</span>
+  {{#if pagination.hasNextPage}}
+    <a href="/products?query={{pagination.query}}&limit={{pagination.limit}}&page={{pagination.nextPage}}&sort={{pagination.sort}}">Siguiente</a>
+  {{/if}}
+</div>
+<script>
+  async function addToCart(productId) {
+    let cartId = localStorage.getItem('cartId');
+    if (!cartId) {
+      const createResponse = await fetch('/api/carts', { method: 'POST' });
+      const createBody = await createResponse.json();
+      cartId = createBody.payload?._id || createBody.payload?.id;
+      if (cartId) {
+        localStorage.setItem('cartId', cartId);
+      }
+    }
+
+    if (!cartId) {
+      alert('No fue posible crear el carrito');
+      return;
+    }
+
+    const response = await fetch(`/api/carts/${cartId}/products/${productId}`, { method: 'POST' });
+    const body = await response.json();
+    if (response.ok && body.status === 'success') {
+      alert('Producto agregado al carrito');
+    } else {
+      alert(body.error || 'No se pudo agregar el producto');
+    }
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('.add-to-cart-btn');
+    if (!button) return;
+    event.preventDefault();
+    addToCart(button.dataset.productId);
+  });
+</script>

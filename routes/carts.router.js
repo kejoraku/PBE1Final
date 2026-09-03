@@ -37,7 +37,9 @@ router.post('/', async (req, res) => {
   try {
     const activeCartModel = runtime.useMemoryStore() ? memoryCarts : Cart;
     const cart = await activeCartModel.create({ products: [] });
-    res.status(201).json({ status: 'success', payload: cart });
+    // CORRECCIÓN: Si es Mongo, convertimos a objeto plano antes de responder
+    const payload = runtime.useMemoryStore() ? cart : (cart.toObject ? cart.toObject() : cart);
+    res.status(201).json({ status: 'success', payload });
   } catch (error) {
     res.status(500).json({ status: 'error', error: error.message });
   }
@@ -45,18 +47,22 @@ router.post('/', async (req, res) => {
 
 router.get('/:cid', async (req, res) => {
   try {
-    const activeCartModel = runtime.useMemoryStore() ? memoryCarts : Cart;
-    const cart = await activeCartModel.findById(req.params.cid);
-    if (!cart) {
-      return res.status(404).json({ status: 'error', error: 'Carrito no encontrado' });
+    const isMemory = runtime.useMemoryStore();
+    
+    if (isMemory) {
+      const cart = await memoryCarts.findById(req.params.cid);
+      if (!cart) {
+        return res.status(404).json({ status: 'error', error: 'Carrito no encontrado' });
+      }
+      return res.json({ status: 'success', payload: buildCartPayload(cart) });
+    } else {
+      // CORRECCIÓN: Usamos .lean() directamente en la consulta con el populate integrado
+      const cart = await Cart.findById(req.params.cid).populate('products.product').lean();
+      if (!cart) {
+        return res.status(404).json({ status: 'error', error: 'Carrito no encontrado' });
+      }
+      return res.json({ status: 'success', payload: cart });
     }
-
-    if (!runtime.useMemoryStore()) {
-      await cart.populate('products.product');
-    }
-
-    const payload = runtime.useMemoryStore() ? buildCartPayload(cart) : (cart.toObject ? cart.toObject() : cart);
-    res.json({ status: 'success', payload });
   } catch (error) {
     res.status(500).json({ status: 'error', error: error.message });
   }
@@ -85,7 +91,8 @@ router.post('/:cid/products/:pid', async (req, res) => {
     }
 
     await cart.save();
-    res.status(200).json({ status: 'success', payload: cart });
+    const payload = runtime.useMemoryStore() ? cart : cart.toObject();
+    res.status(200).json({ status: 'success', payload });
   } catch (error) {
     res.status(500).json({ status: 'error', error: error.message });
   }
@@ -101,7 +108,8 @@ router.delete('/:cid/products/:pid', async (req, res) => {
 
     cart.products = cart.products.filter((item) => !isSameProductReference(item.product, req.params.pid));
     await cart.save();
-    res.json({ status: 'success', payload: cart });
+    const payload = runtime.useMemoryStore() ? cart : cart.toObject();
+    res.json({ status: 'success', payload });
   } catch (error) {
     res.status(500).json({ status: 'error', error: error.message });
   }
@@ -109,13 +117,23 @@ router.delete('/:cid/products/:pid', async (req, res) => {
 
 router.put('/:cid', async (req, res) => {
   try {
-    const activeCartModel = runtime.useMemoryStore() ? memoryCarts : Cart;
+    const isMemory = runtime.useMemoryStore();
     const normalizedProducts = Array.isArray(req.body) ? req.body : (req.body.products || []);
-    const cart = await activeCartModel.findByIdAndUpdate(req.params.cid, { products: normalizedProducts }, { new: true });
-    if (!cart) {
-      return res.status(404).json({ status: 'error', error: 'Carrito no encontrado' });
+    
+    if (isMemory) {
+      const cart = await memoryCarts.findByIdAndUpdate(req.params.cid, { products: normalizedProducts }, { new: true });
+      if (!cart) {
+        return res.status(404).json({ status: 'error', error: 'Carrito no encontrado' });
+      }
+      return res.json({ status: 'success', payload: cart });
+    } else {
+      // CORRECCIÓN: Agregamos .lean() para que devuelva un objeto puro de Mongoose al actualizar
+      const cart = await Cart.findByIdAndUpdate(req.params.cid, { products: normalizedProducts }, { new: true }).lean();
+      if (!cart) {
+        return res.status(404).json({ status: 'error', error: 'Carrito no encontrado' });
+      }
+      return res.json({ status: 'success', payload: cart });
     }
-    res.json({ status: 'success', payload: cart });
   } catch (error) {
     res.status(500).json({ status: 'error', error: error.message });
   }
@@ -144,7 +162,8 @@ router.put('/:cid/products/:pid', async (req, res) => {
 
     item.quantity = parsedQuantity;
     await cart.save();
-    res.json({ status: 'success', payload: cart });
+    const payload = runtime.useMemoryStore() ? cart : cart.toObject();
+    res.json({ status: 'success', payload });
   } catch (error) {
     res.status(500).json({ status: 'error', error: error.message });
   }
@@ -160,7 +179,8 @@ router.delete('/:cid', async (req, res) => {
 
     cart.products = [];
     await cart.save();
-    res.json({ status: 'success', payload: cart });
+    const payload = runtime.useMemoryStore() ? cart : cart.toObject();
+    res.json({ status: 'success', payload });
   } catch (error) {
     res.status(500).json({ status: 'error', error: error.message });
   }

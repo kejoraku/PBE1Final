@@ -14,7 +14,8 @@ const runtime = require('./storage/runtime');
 
 const app = express();
 const port = process.env.PORT || 8080;
-const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/ecommerce';
+const mongoUri = process.env.MONGODB_URI || 'mongodb+srv://raanidg_db_user:eYpSvufxXMmaCRyF@cluster0.0t9iugl.mongodb.net/ecommerce?retryWrites=true&w=majority&appName=Cluster0';
+
 let databaseReady = false;
 
 const memoryProducts = runtime.memoryProducts;

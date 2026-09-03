@@ -24,13 +24,23 @@ router.get('/products', async (req, res) => {
       }
     }
 
-    const activeProductModel = runtime.useMemoryStore() ? memoryProducts : Product;
+    const isMemory = runtime.useMemoryStore();
+    const activeProductModel = isMemory ? memoryProducts : Product;
+    
     let criteria = activeProductModel.find(filter);
     if (sort === 'asc') criteria = criteria.sort({ price: 1 });
     if (sort === 'desc') criteria = criteria.sort({ price: -1 });
 
     const totalDocs = await activeProductModel.countDocuments(filter);
-    const products = await criteria.skip((parsedPage - 1) * parsedLimit).limit(parsedLimit);
+    
+    // CORRECCIÓN: Si usa Mongo, aplicamos .lean() para transformar a objetos planos JS
+    let products;
+    if (isMemory) {
+      products = await criteria.skip((parsedPage - 1) * parsedLimit).limit(parsedLimit);
+    } else {
+      products = await criteria.skip((parsedPage - 1) * parsedLimit).limit(parsedLimit).lean();
+    }
+
     const totalPages = Math.max(1, Math.ceil(totalDocs / parsedLimit));
 
     res.render('products', {
@@ -54,8 +64,17 @@ router.get('/products', async (req, res) => {
 
 router.get('/products/:pid', async (req, res) => {
   try {
-    const activeProductModel = runtime.useMemoryStore() ? memoryProducts : Product;
-    const product = await activeProductModel.findById(req.params.pid);
+    const isMemory = runtime.useMemoryStore();
+    const activeProductModel = isMemory ? memoryProducts : Product;
+    
+    // CORRECCIÓN: Aplicamos .lean() si la consulta va a MongoDB
+    let product;
+    if (isMemory) {
+      product = await activeProductModel.findById(req.params.pid);
+    } else {
+      product = await activeProductModel.findById(req.params.pid).lean();
+    }
+
     if (!product) {
       return res.status(404).send('Producto no encontrado');
     }
@@ -67,25 +86,27 @@ router.get('/products/:pid', async (req, res) => {
 
 router.get('/carts/:cid', async (req, res) => {
   try {
-    const activeCartModel = runtime.useMemoryStore() ? memoryCarts : Cart;
+    const isMemory = runtime.useMemoryStore();
+    const activeCartModel = isMemory ? memoryCarts : Cart;
     const cart = await activeCartModel.findById(req.params.cid);
     if (!cart) {
       return res.status(404).send('Carrito no encontrado');
     }
 
-    if (!runtime.useMemoryStore()) {
-      await cart.populate('products.product');
+    let viewCart;
+    if (isMemory) {
+      viewCart = {
+        ...cart,
+        products: cart.products.map((item) => ({
+          ...item,
+          product: memoryProducts.items.find((product) => String(product._id) === String(item.product)) || item.product
+        }))
+      };
+    } else {
+      // CORRECCIÓN: Hacemos el populate y luego usamos .lean() para limpiar todo el objeto
+      const populatedCart = await cart.populate('products.product');
+      viewCart = populatedCart.toObject(); // .toObject() limpia las propiedades internas de Mongoose
     }
-
-    const viewCart = runtime.useMemoryStore()
-      ? {
-          ...cart,
-          products: cart.products.map((item) => ({
-            ...item,
-            product: memoryProducts.items.find((product) => String(product._id) === String(item.product)) || item.product
-          }))
-        }
-      : (cart.toObject ? cart.toObject() : cart);
 
     res.render('cart', { cart: viewCart });
   } catch (error) {

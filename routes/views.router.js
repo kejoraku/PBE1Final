@@ -84,6 +84,16 @@ router.get('/products/:pid', async (req, res) => {
   }
 });
 
+router.get('/realtimeproducts', async (req, res) => {
+  try {
+    const activeProductModel = runtime.useMemoryStore() ? memoryProducts : Product;
+    const products = await activeProductModel.find({});
+    res.render('realtime-products', { products });
+  } catch (error) {
+    res.status(500).send(error.message);
+  }
+});
+
 router.get('/carts/:cid', async (req, res) => {
   try {
     const isMemory = runtime.useMemoryStore();

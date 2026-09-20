@@ -1,9 +1,11 @@
 require('dotenv').config();
 
 const express = require('express');
+const http = require('http');
 const path = require('path');
 const { engine } = require('express-handlebars');
 const mongoose = require('mongoose');
+const { Server } = require('socket.io');
 
 const Product = require('./models/product.model');
 const Cart = require('./models/cart.model');
@@ -13,6 +15,8 @@ const viewsRouter = require('./routes/views.router');
 const runtime = require('./storage/runtime');
 
 const app = express();
+const httpServer = http.createServer(app);
+const io = new Server(httpServer);
 const port = process.env.PORT || 8080;
 const mongoUri = process.env.MONGODB_URI || 'mongodb+srv://raanidg_db_user:eYpSvufxXMmaCRyF@cluster0.0t9iugl.mongodb.net/ecommerce?retryWrites=true&w=majority&appName=Cluster0';
 
@@ -40,6 +44,13 @@ app.get('/', (req, res) => res.redirect('/products'));
 app.use('/api/products', productsRouter);
 app.use('/api/carts', cartsRouter);
 app.use('/', viewsRouter);
+app.set('io', io);
+
+io.on('connection', async (socket) => {
+  const activeProductModel = runtime.useMemoryStore() ? memoryProducts : Product;
+  const products = await activeProductModel.find({});
+  socket.emit('productsUpdated', products);
+});
 
 async function seedProducts() {
   const activeProductModel = runtime.useMemoryStore() ? memoryProducts : Product;
@@ -79,7 +90,7 @@ async function connectToDatabase() {
 if (require.main === module) {
   connectToDatabase()
     .then(() => {
-      app.listen(port, () => {
+      httpServer.listen(port, () => {
         console.log(`Servidor escuchando en http://localhost:${port}`);
       });
     })

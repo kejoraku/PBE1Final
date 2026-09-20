@@ -16,11 +16,32 @@
       .pagination { display: flex; gap: 0.5rem; margin-top: 1rem; }
       .pagination a { border: 1px solid #d1d5db; padding: 0.4rem 0.7rem; border-radius: 6px; }
       .muted { color: #6b7280; }
+      .cart-link { display: inline-block; margin-bottom: 1.5rem; }
     </style>
   </head>
   <body>
     <div class="container">
+      <a id="cart-link" class="cart-link" href="#" hidden>Ver mi carrito</a>
       {{{body}}}
     </div>
+    <script>
+      (async function showCartLink() {
+        let cartId = localStorage.getItem('cartId');
+        if (!cartId) {
+          const response = await fetch('/api/carts/current');
+          if (response.ok) {
+            const body = await response.json();
+            cartId = body.payload?._id || body.payload?.id;
+            if (cartId) localStorage.setItem('cartId', cartId);
+          }
+        }
+
+        if (cartId) {
+          const link = document.getElementById('cart-link');
+          link.href = `/carts/${cartId}`;
+          link.hidden = false;
+        }
+      })();
+    </script>
   </body>
 </html>

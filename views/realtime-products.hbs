@@ -1,0 +1,28 @@
+<h1>Productos en tiempo real</h1>
+<p class="muted">Los cambios se reflejan automáticamente en todos los clientes conectados.</p>
+<form id="product-form">
+  <input name="title" placeholder="Título" required>
+  <input name="description" placeholder="Descripción" required>
+  <input name="code" placeholder="Código" required>
+  <input name="price" type="number" min="0" placeholder="Precio" required>
+  <input name="stock" type="number" min="0" placeholder="Stock" required>
+  <input name="category" placeholder="Categoría" required>
+  <button type="submit">Agregar producto</button>
+</form>
+<div id="products-container" class="grid">
+  {{#each products}}
+    <article class="card" data-product-id="{{this._id}}">
+      <h3>{{this.title}}</h3>
+      <p>{{this.description}}</p>
+      <p>$ {{this.price}} | Stock: {{this.stock}}</p>
+      <p class="muted">{{this.category}} | Código: {{this.code}}</p>
+      <div class="actions">
+        <button type="button" data-action="edit">Editar</button>
+        <button type="button" data-action="delete">Eliminar</button>
+      </div>
+    </article>
+  {{/each}}
+</div>
+<a href="/products">Volver a productos</a>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/realtime-products.js"></script>

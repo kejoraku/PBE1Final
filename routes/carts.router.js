@@ -45,6 +45,40 @@ router.post('/', async (req, res) => {
   }
 });
 
+router.post('/current', async (req, res) => {
+  try {
+    const activeCartModel = runtime.useMemoryStore() ? memoryCarts : Cart;
+    let cart = await activeCartModel.find({});
+    cart = cart[0];
+
+    if (!cart) {
+      cart = await activeCartModel.create({ products: [] });
+    }
+
+    const payload = runtime.useMemoryStore() ? cart : (cart.toObject ? cart.toObject() : cart);
+    res.json({ status: 'success', payload });
+  } catch (error) {
+    res.status(500).json({ status: 'error', error: error.message });
+  }
+});
+
+router.get('/current', async (req, res) => {
+  try {
+    const activeCartModel = runtime.useMemoryStore() ? memoryCarts : Cart;
+    const carts = await activeCartModel.find({});
+    const cart = carts[0];
+
+    if (!cart) {
+      return res.status(404).json({ status: 'error', error: 'No hay un carrito creado' });
+    }
+
+    const payload = runtime.useMemoryStore() ? cart : (cart.toObject ? cart.toObject() : cart);
+    res.json({ status: 'success', payload });
+  } catch (error) {
+    res.status(500).json({ status: 'error', error: error.message });
+  }
+});
+
 router.get('/:cid', async (req, res) => {
   try {
     const isMemory = runtime.useMemoryStore();
@@ -80,7 +114,7 @@ router.post('/:cid/products/:pid', async (req, res) => {
     const activeCartModel = runtime.useMemoryStore() ? memoryCarts : Cart;
     let cart = await activeCartModel.findById(cid);
     if (!cart) {
-      cart = await activeCartModel.create({ products: [] });
+      return res.status(404).json({ status: 'error', error: 'Carrito no encontrado' });
     }
 
     const existingItem = cart.products.find((item) => isSameProductReference(item.product, pid));

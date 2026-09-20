@@ -6,6 +6,15 @@ const { memoryProducts } = runtime;
 
 const router = express.Router();
 
+async function emitProducts(req) {
+  const io = req.app.get('io');
+  if (!io) return;
+
+  const activeProductModel = runtime.useMemoryStore() ? memoryProducts : Product;
+  const products = await activeProductModel.find({});
+  io.emit('productsUpdated', products);
+}
+
 router.get('/', async (req, res) => {
   try {
     const { limit = 10, page = 1, sort, query } = req.query;
@@ -69,6 +78,7 @@ router.post('/', async (req, res) => {
   try {
     const activeProductModel = runtime.useMemoryStore() ? memoryProducts : Product;
     const product = await activeProductModel.create(req.body);
+    await emitProducts(req);
     res.status(201).json({ status: 'success', payload: product });
   } catch (error) {
     res.status(500).json({ status: 'error', error: error.message });
@@ -82,6 +92,7 @@ router.put('/:pid', async (req, res) => {
     if (!product) {
       return res.status(404).json({ status: 'error', error: 'Producto no encontrado' });
     }
+    await emitProducts(req);
     res.json({ status: 'success', payload: product });
   } catch (error) {
     res.status(500).json({ status: 'error', error: error.message });
@@ -95,6 +106,7 @@ router.delete('/:pid', async (req, res) => {
     if (!product) {
       return res.status(404).json({ status: 'error', error: 'Producto no encontrado' });
     }
+    await emitProducts(req);
     res.json({ status: 'success', payload: product });
   } catch (error) {
     res.status(500).json({ status: 'error', error: error.message });

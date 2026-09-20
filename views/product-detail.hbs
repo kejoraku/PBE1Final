@@ -11,23 +11,35 @@
   <button type="button" class="add-to-cart-btn" data-product-id="{{product._id}}">Agregar al carrito</button>
 </div>
 <script>
-  async function addToCart(productId) {
+  async function getCurrentCartId() {
     let cartId = localStorage.getItem('cartId');
-    if (!cartId) {
-      const createResponse = await fetch('/api/carts', { method: 'POST' });
-      const createBody = await createResponse.json();
-      cartId = createBody.payload?._id || createBody.payload?.id;
-      if (cartId) {
-        localStorage.setItem('cartId', cartId);
-      }
+    if (cartId) {
+      const existingCartResponse = await fetch(`/api/carts/${cartId}`);
+      if (existingCartResponse.ok) return cartId;
+      localStorage.removeItem('cartId');
     }
+
+    const currentResponse = await fetch('/api/carts/current', { method: 'POST' });
+    const currentBody = await currentResponse.json();
+    cartId = currentBody.payload?._id || currentBody.payload?.id;
+    if (cartId) localStorage.setItem('cartId', cartId);
+    return cartId;
+  }
+
+  async function addToCart(productId) {
+    const cartId = await getCurrentCartId();
 
     if (!cartId) {
       alert('No fue posible crear el carrito');
       return;
     }
 
-    const response = await fetch(`/api/carts/${cartId}/products/${productId}`, { method: 'POST' });
+    let response = await fetch(`/api/carts/${cartId}/products/${productId}`, { method: 'POST' });
+    if (response.status === 404) {
+      localStorage.removeItem('cartId');
+      const newCartId = await getCurrentCartId();
+      response = await fetch(`/api/carts/${newCartId}/products/${productId}`, { method: 'POST' });
+    }
     const body = await response.json();
     if (response.ok && body.status === 'success') {
       alert('Producto agregado al carrito');
